@@ -1,62 +1,111 @@
 // SPDX-License-Identifier: Apache-2.0
-//! SigmaOS-xapp-thumbnailers — SigmaOS xapp-thumbnailers component inspired by Linux Mint / Omarchy / Arch Linux.
-//!
-//! CLI-style tool: subcommand dispatch with fail-fast unknown-command handling.
-//! Principles: single responsibility, fail-fast, defensive programming,
-//! component isolation, stable API, deterministic tests.
-
+//! SigmaOS-xapp-thumbnailers — MIME-type thumbnailer command registry.
 #![forbid(unsafe_code)]
 
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::fmt;
-/// Errors for `ToolError` operations. Fail-fast: invalid input is rejected.
+
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ToolError {
-    /// Tool name must not be empty
-    EmptyName,
-    /// Unrecognized subcommand
-    UnknownCommand(String),
-    /// Subcommand requires arguments
-    MissingArgs(String),
+pub enum ThumbError {
+    EmptyMime,
+    EmptyCommand,
+    Duplicate(String),
+    NotFound(String),
 }
 
-impl fmt::Display for ToolError {
+impl fmt::Display for ThumbError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyName => write!(f, "tool name must not be empty"),
-            Self::UnknownCommand(x) => write!(f, "unrecognized subcommand: {x}"),
-            Self::MissingArgs(x) => write!(f, "subcommand requires arguments: {x}"),
+            Self::EmptyMime => write!(f, "mime type must not be empty"),
+            Self::EmptyCommand => write!(f, "command must not be empty"),
+            Self::Duplicate(m) => write!(f, "duplicate mime type: {m}"),
+            Self::NotFound(m) => write!(f, "no thumbnailer for mime: {m}"),
         }
     }
 }
 
-impl std::error::Error for ToolError {}
+impl std::error::Error for ThumbError {}
 
-/// A command-line tool with a small fixed subcommand set.
-#[derive(Debug)]
-pub struct Tool {
-    name: String,
+/// A thumbnailer registration: mimetype -> shell command template.
+/// `{file}` and `{size}` placeholders are substituted at run time.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Thumbnailer {
+    pub mimetype: String,
+    /// Command template; `{file}` = input path, `{size}` = pixel size, `{out}` = output path.
+    pub command: String,
+    /// Priority; higher wins when several match.
+    pub priority: i32,
 }
 
-impl Tool {
-    /// Create the tool; fails fast on empty name.
-    pub fn new(name: impl Into<String>) -> Result<Self, ToolError> {
-        let name = name.into();
-        if name.trim().is_empty() { return Err(ToolError::EmptyName); }
-        Ok(Self { name })
+impl Thumbnailer {
+    pub fn new(mimetype: impl Into<String>, command: impl Into<String>) -> Result<Self, ThumbError> {
+        let mimetype = mimetype.into();
+        let command = command.into();
+        if mimetype.trim().is_empty() {
+            return Err(ThumbError::EmptyMime);
+        }
+        if command.trim().is_empty() {
+            return Err(ThumbError::EmptyCommand);
+        }
+        Ok(Self { mimetype, command, priority: 0 })
     }
 
-    /// Tool name.
-    pub fn name(&self) -> &str { &self.name }
+    /// Render the command for a concrete file/size/output.
+    pub fn render(&self, file: &str, size: u32, out: &str) -> String {
+        self.command
+            .replace("{file}", file)
+            .replace("{size}", &size.to_string())
+            .replace("{out}", out)
+    }
+}
 
-    /// Dispatch a subcommand. Supported: `status`, `version`, `help`.
-    /// Commands needing args that get none fail fast.
-    pub fn run(&self, args: &[&str]) -> Result<String, ToolError> {
-        match args.first().copied().unwrap_or("help") {
-            "status" => Ok(format!("{}: ready", self.name)),
-            "version" => Ok(format!("{}: 0.1.0", self.name)),
-            "help" => Ok(format!("{}: commands: status, version, help", self.name)),
-            other => Err(ToolError::UnknownCommand(other.to_string())),
+/// Registry of thumbnailers keyed by MIME type.
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
+pub struct ThumbnailerRegistry {
+    entries: BTreeMap<String, Thumbnailer>,
+}
+
+impl ThumbnailerRegistry {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn add(&mut self, t: Thumbnailer) -> Result<(), ThumbError> {
+        if self.entries.contains_key(&t.mimetype) {
+            return Err(ThumbError::Duplicate(t.mimetype));
         }
+        self.entries.insert(t.mimetype.clone(), t);
+        Ok(())
+    }
+
+    pub fn get(&self, mimetype: &str) -> Result<&Thumbnailer, ThumbError> {
+        self.entries.get(mimetype).ok_or_else(|| ThumbError::NotFound(mimetype.to_string()))
+    }
+
+    pub fn remove(&mut self, mimetype: &str) -> Result<Thumbnailer, ThumbError> {
+        self.entries.remove(mimetype).ok_or_else(|| ThumbError::NotFound(mimetype.to_string()))
+    }
+
+    /// Exact MIME lookup, then wildcard `type/*` fallback.
+    pub fn lookup(&self, mimetype: &str) -> Option<&Thumbnailer> {
+        if let Some(t) = self.entries.get(mimetype) {
+            return Some(t);
+        }
+        let prefix = mimetype.split('/').next()?;
+        self.entries.get(&format!("{prefix}/*"))
+    }
+
+    pub fn mimes(&self) -> Vec<&str> {
+        self.entries.keys().map(String::as_str).collect()
+    }
+
+    pub fn to_json(&self) -> Result<String, serde_json::Error> {
+        serde_json::to_string_pretty(self)
+    }
+
+    pub fn from_json(text: &str) -> Result<Self, serde_json::Error> {
+        serde_json::from_str(text)
     }
 }
 
@@ -65,40 +114,38 @@ mod tests {
     use super::*;
 
     #[test]
-    fn status_and_version() {
-        let t = Tool::new("demo").unwrap();
-        assert_eq!(t.run(&["status"]).unwrap(), "demo: ready");
-        assert!(t.run(&["version"]).unwrap().contains("0.1.0"));
+    fn test_add_and_lookup_aaa() {
+        let mut r = ThumbnailerRegistry::new();
+        r.add(Thumbnailer::new("image/png", "convert {file} -resize {size}x{size} {out}").unwrap()).unwrap();
+        assert!(r.lookup("image/png").is_some());
+        assert!(r.lookup("video/mp4").is_none());
     }
 
     #[test]
-    fn no_args_shows_help() {
-        let t = Tool::new("demo").unwrap();
-        assert!(t.run(&[]).unwrap().contains("commands"));
+    fn test_wildcard_fallback_aaa() {
+        let mut r = ThumbnailerRegistry::new();
+        r.add(Thumbnailer::new("image/*", "thumb {file} {out}").unwrap()).unwrap();
+        assert!(r.lookup("image/jpeg").is_some());
+        assert!(r.lookup("text/plain").is_none());
     }
 
     #[test]
-    fn unknown_command_fails() {
-        let t = Tool::new("demo").unwrap();
-        assert!(matches!(t.run(&["bogus"]), Err(ToolError::UnknownCommand(_))));
+    fn test_render_substitutes_aaa() {
+        let t = Thumbnailer::new("image/png", "convert {file} -resize {size} {out}").unwrap();
+        assert_eq!(t.render("/a.png", 128, "/a.png.png"), "convert /a.png -resize 128 /a.png.png");
     }
 
     #[test]
-    fn empty_name_fails() {
-        assert!(Tool::new(" ").is_err());
+    fn test_duplicate_rejected_aaa() {
+        let mut r = ThumbnailerRegistry::new();
+        let t = Thumbnailer::new("image/png", "x {file}").unwrap();
+        r.add(t.clone()).unwrap();
+        assert_eq!(r.add(t).unwrap_err(), ThumbError::Duplicate("image/png".into()));
     }
 
-}
-
-/// Backwards-compatible component handle (kept for existing callers/tests).
-#[derive(Debug, Default)]
-pub struct Component {
-    name: &'static str,
-}
-
-impl Component {
-    /// Create the component handle.
-    pub fn new() -> Self {
-        Self { name: "SigmaOS Component" }
+    #[test]
+    fn test_empty_rejected_aaa() {
+        assert_eq!(Thumbnailer::new("", "x").unwrap_err(), ThumbError::EmptyMime);
+        assert_eq!(Thumbnailer::new("a/b", "").unwrap_err(), ThumbError::EmptyCommand);
     }
 }

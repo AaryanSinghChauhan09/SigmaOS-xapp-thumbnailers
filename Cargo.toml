@@ -8,3 +8,11 @@ description = "SigmaOS xapp-thumbnailers component inspired by Linux Mint / Omar
 [lib]
 name = "sigmaos_xapp_thumbnailers"
 path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+[[bin]]
+name = "sigmaos-xapp-thumbnailers"
+path = "src/main.rs"
