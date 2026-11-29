@@ -14,3 +14,12 @@ cargo test
 ```
 
 Part of the SigmaOS multi-repository component ecosystem.
+
+## Commands
+
+`sigmaos-xapp-thumbnailers` — MIME-type thumbnailer registry.
+
+- `add/remove/list/lookup/render/run`
+- `path` — print state file location
+
+State persists as JSON under `$XDG_STATE_HOME/sigmaos/`.
