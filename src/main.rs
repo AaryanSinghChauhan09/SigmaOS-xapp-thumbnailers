@@ -13,7 +13,9 @@ fn state_path() -> PathBuf {
     let base = env::var_os("XDG_STATE_HOME")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
-            let mut p = env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/tmp"));
+            let mut p = env::var_os("HOME")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| PathBuf::from("/tmp"));
             p.push(".local/state");
             p
         });
@@ -63,7 +65,9 @@ fn main() {
         match args[0].as_str() {
             "add" => {
                 if args.len() != 3 {
-                    return Err("usage: sigmaos-xapp-thumbnailers add <mime> <command-template>".into());
+                    return Err(
+                        "usage: sigmaos-xapp-thumbnailers add <mime> <command-template>".into(),
+                    );
                 }
                 let t = Thumbnailer::new(&args[1], &args[2]).map_err(|e| e.to_string())?;
                 let mut r = load();
@@ -97,12 +101,21 @@ fn main() {
             }
             "render" | "run" => {
                 if args.len() < 3 {
-                    return Err(format!("usage: sigmaos-xapp-thumbnailers {} <mime> <file> [size] [out]", args[0]));
+                    return Err(format!(
+                        "usage: sigmaos-xapp-thumbnailers {} <mime> <file> [size] [out]",
+                        args[0]
+                    ));
                 }
                 let r = load();
-                let t = r.lookup(&args[1]).ok_or_else(|| format!("no thumbnailer for {}", args[1]))?.clone();
+                let t = r
+                    .lookup(&args[1])
+                    .ok_or_else(|| format!("no thumbnailer for {}", args[1]))?
+                    .clone();
                 let size: u32 = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(128);
-                let out = args.get(4).cloned().unwrap_or_else(|| format!("{}.png", args[2]));
+                let out = args
+                    .get(4)
+                    .cloned()
+                    .unwrap_or_else(|| format!("{}.png", args[2]));
                 let cmdline = t.render(&args[2], size, &out);
                 if args[0] == "render" {
                     println!("{cmdline}");

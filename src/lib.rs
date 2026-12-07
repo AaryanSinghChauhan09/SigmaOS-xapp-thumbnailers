@@ -39,7 +39,10 @@ pub struct Thumbnailer {
 }
 
 impl Thumbnailer {
-    pub fn new(mimetype: impl Into<String>, command: impl Into<String>) -> Result<Self, ThumbError> {
+    pub fn new(
+        mimetype: impl Into<String>,
+        command: impl Into<String>,
+    ) -> Result<Self, ThumbError> {
         let mimetype = mimetype.into();
         let command = command.into();
         if mimetype.trim().is_empty() {
@@ -48,7 +51,11 @@ impl Thumbnailer {
         if command.trim().is_empty() {
             return Err(ThumbError::EmptyCommand);
         }
-        Ok(Self { mimetype, command, priority: 0 })
+        Ok(Self {
+            mimetype,
+            command,
+            priority: 0,
+        })
     }
 
     /// Render the command for a concrete file/size/output.
@@ -80,11 +87,15 @@ impl ThumbnailerRegistry {
     }
 
     pub fn get(&self, mimetype: &str) -> Result<&Thumbnailer, ThumbError> {
-        self.entries.get(mimetype).ok_or_else(|| ThumbError::NotFound(mimetype.to_string()))
+        self.entries
+            .get(mimetype)
+            .ok_or_else(|| ThumbError::NotFound(mimetype.to_string()))
     }
 
     pub fn remove(&mut self, mimetype: &str) -> Result<Thumbnailer, ThumbError> {
-        self.entries.remove(mimetype).ok_or_else(|| ThumbError::NotFound(mimetype.to_string()))
+        self.entries
+            .remove(mimetype)
+            .ok_or_else(|| ThumbError::NotFound(mimetype.to_string()))
     }
 
     /// Exact MIME lookup, then wildcard `type/*` fallback.
@@ -116,7 +127,8 @@ mod tests {
     #[test]
     fn test_add_and_lookup_aaa() {
         let mut r = ThumbnailerRegistry::new();
-        r.add(Thumbnailer::new("image/png", "convert {file} -resize {size}x{size} {out}").unwrap()).unwrap();
+        r.add(Thumbnailer::new("image/png", "convert {file} -resize {size}x{size} {out}").unwrap())
+            .unwrap();
         assert!(r.lookup("image/png").is_some());
         assert!(r.lookup("video/mp4").is_none());
     }
@@ -124,7 +136,8 @@ mod tests {
     #[test]
     fn test_wildcard_fallback_aaa() {
         let mut r = ThumbnailerRegistry::new();
-        r.add(Thumbnailer::new("image/*", "thumb {file} {out}").unwrap()).unwrap();
+        r.add(Thumbnailer::new("image/*", "thumb {file} {out}").unwrap())
+            .unwrap();
         assert!(r.lookup("image/jpeg").is_some());
         assert!(r.lookup("text/plain").is_none());
     }
@@ -132,7 +145,10 @@ mod tests {
     #[test]
     fn test_render_substitutes_aaa() {
         let t = Thumbnailer::new("image/png", "convert {file} -resize {size} {out}").unwrap();
-        assert_eq!(t.render("/a.png", 128, "/a.png.png"), "convert /a.png -resize 128 /a.png.png");
+        assert_eq!(
+            t.render("/a.png", 128, "/a.png.png"),
+            "convert /a.png -resize 128 /a.png.png"
+        );
     }
 
     #[test]
@@ -140,12 +156,21 @@ mod tests {
         let mut r = ThumbnailerRegistry::new();
         let t = Thumbnailer::new("image/png", "x {file}").unwrap();
         r.add(t.clone()).unwrap();
-        assert_eq!(r.add(t).unwrap_err(), ThumbError::Duplicate("image/png".into()));
+        assert_eq!(
+            r.add(t).unwrap_err(),
+            ThumbError::Duplicate("image/png".into())
+        );
     }
 
     #[test]
     fn test_empty_rejected_aaa() {
-        assert_eq!(Thumbnailer::new("", "x").unwrap_err(), ThumbError::EmptyMime);
-        assert_eq!(Thumbnailer::new("a/b", "").unwrap_err(), ThumbError::EmptyCommand);
+        assert_eq!(
+            Thumbnailer::new("", "x").unwrap_err(),
+            ThumbError::EmptyMime
+        );
+        assert_eq!(
+            Thumbnailer::new("a/b", "").unwrap_err(),
+            ThumbError::EmptyCommand
+        );
     }
 }
