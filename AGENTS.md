@@ -1,4 +1,4 @@
-# AGENTS.md — SigmaOS-SigmaOS-xapp-thumbnailers
+# AGENTS.md — SigmaOS-xapp-thumbnailers
 
 Machine-readable rules for AI agents working in this repository.
 
