@@ -1,6 +1,6 @@
 ---
 name: sigmaos-xapp-thumbnailers-maintenance
-description: Maintain SigmaOS-xapp-thumbnailers (system): Thumbnailers for XApp file managers
+description: "Maintain SigmaOS-xapp-thumbnailers (system): Thumbnailers for XApp file managers"
 ---
 
 # SigmaOS-xapp-thumbnailers Maintenance & Parity Skill
