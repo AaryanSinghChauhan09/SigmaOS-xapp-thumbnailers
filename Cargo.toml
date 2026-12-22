@@ -3,7 +3,7 @@ name = "sigmaos_xapp_thumbnailers"
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
-description = "SigmaOS xapp-thumbnailers component inspired by Linux Mint / SigmaOS / Arch Linux."
+description = "Thumbnailers for XApp file managers"
 
 [lib]
 name = "sigmaos_xapp_thumbnailers"
