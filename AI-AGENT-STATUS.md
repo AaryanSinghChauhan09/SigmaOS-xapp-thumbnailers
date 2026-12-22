@@ -20,7 +20,7 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 - **Unpushed commits:** 0
 - **Registry:** declared in COMPONENTS.toml
 - **Interconnect:** `tools-sigmaos.sh` present
-- **Provides:** `thumbnail-generators`, `pdf-thumbnailer`, `media-thumbnailer`
+- **Provides:** thumbnail-generators, pdf-thumbnailer, media-thumbnailer
 - **Depends on:** SigmaOS-system
 
 ## What's next
