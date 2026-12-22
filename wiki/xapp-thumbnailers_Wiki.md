@@ -4,7 +4,7 @@ Thumbnailers for XApp file managers
 
 ## Component contract
 
-- **Provides:** thumbnail-generators, pdf-thumbnailer, media-thumbnailer
+- **Provides:** `thumbnail-generators`, `pdf-thumbnailer`, `media-thumbnailer`
 - **Depends on:** SigmaOS-system
 - **Maturity:** Implemented
 - **Language:** rust
